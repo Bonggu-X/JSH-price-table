@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>견적 단가표</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#f59e0b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  h1 { font-size:20px; margin:0 12px 0 0; }
+  .sub { color:var(--muted); font-size:13px; }
+  button { background:var(--accent); border:0; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.ghost { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  input[type=search] { flex:1; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+  nav { display:flex; gap:6px; flex-wrap:wrap; padding:0 16px 12px; }
+  nav button { background:var(--card); color:var(--text); border:1px solid var(--line); font-weight:500; padding:6px 12px; border-radius:999px; }
+  nav button.on { background:var(--accent); color:#111; font-weight:700; }
+  main { padding:0 16px 40px; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { padding:8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--bg); }
+  .price { font-weight:700; white-space:nowrap; }
+  .up { color:#f87171; } .down { color:#4ade80; }
+  .muted { color:var(--muted); font-size:12px; }
+  a { color:#7dd3fc; }
+  .qty { width:64px; padding:5px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--text); }
+  #cartbar { position:sticky; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  #progress { color:var(--accent); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>견적 단가표</h1>
+  <span class="sub" id="summary">불러오는 중…</span>
+  <input type="search" id="q" placeholder="검색 — 예: 동관 15.88 / 차단기 3P 50A / 이디마트 / 명인코리아">
+  <button id="refreshBtn">🔄 전체 새로고침 (최신 단가)</button>
+  <span id="progress"></span>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <table>
+    <thead><tr><th>품명</th><th>규격</th><th>단위</th><th>자재비 단가</th><th>거래처</th><th>확인일</th><th>링크</th><th>견적 수량</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<div id="cartbar">
+  <strong>견적 담기</strong><span id="cartSummary">0개 품목 · 합계 0원</span>
+  <button class="ghost" id="copyBtn">엑셀 붙여넣기 복사</button>
+  <button class="ghost" id="clearBtn">비우기</button>
+  <button class="ghost" id="exportBtn">단가 JSON 내려받기</button>
+</div>
+<script>
+const CATS = ["동관","스파이럴","댐퍼","차단기","전선","인버터","마그네트","전기부속","급수배관","덕트","보온재","자동제어","배기팬"];
+let items = [], cat = "전체", cart = new Map();
+const fmt = n => n == null ? "—" : n.toLocaleString("ko-KR");
+const $ = id => document.getElementById(id);
+
+// 새로고침으로 바뀐 가격은 브라우저에 저장해 다음 방문에도 유지
+const overrides = JSON.parse(localStorage.getItem("priceOverrides") || "{}");
+
+async function load() {
+  items = await (await fetch("/data/items.json")).json();
+  for (const it of items) {
+    const o = overrides[it.id];
+    if (o) { it.material = o.price; it.checked = o.checked; }
+  }
+  renderTabs(); render();
+}
+function renderTabs() {
+  const counts = {};
+  for (const it of items) counts[it.category] = (counts[it.category] || 0) + 1;
+  $("tabs").innerHTML = ["전체", ...CATS].map(c =>
+    `<button data-cat="${c}" class="${c===cat?'on':''}">${c} ${c==='전체'?items.length:(counts[c]||0)}</button>`).join("");
+  for (const b of $("tabs").children) b.onclick = () => { cat = b.dataset.cat; renderTabs(); render(); };
+}
+function filtered() {
+  const q = $("q").value.trim().toLowerCase();
+  return items.filter(it =>
+    (cat === "전체" || it.category === cat) &&
+    (!q || `${it.name} ${it.spec} ${it.supplier||""} ${it.category}`.toLowerCase().includes(q)));
+}
+function render() {
+  const list = filtered();
+  const unconfirmed = items.filter(i => i.material == null).length;
+  $("summary").textContent = `전체 ${items.length}개 · 미확인 ${unconfirmed}개 · 표시 ${list.length}개`;
+  $("rows").innerHTML = list.map(it => `
+    <tr>
+      <td>${it.name}<div class="muted">${it.note||""}</div></td>
+      <td>${it.spec||""}</td><td>${it.unit||""}</td>
+      <td class="price">${fmt(it.material)}${it._delta ? ` <span class="${it._delta>0?'up':'down'}">(${it._delta>0?'+':''}${fmt(it._delta)})</span>` : ""}${it._failed ? ' <span class="muted">새로고침 실패</span>' : ""}</td>
+      <td>${it.supplier||"—"}</td><td>${it.checked||"—"}</td>
+      <td>${it.url ? `<a href="${it.url}" target="_blank" rel="noopener">링크 ↗</a>` : "—"}</td>
+      <td><input class="qty" type="number" min="0" value="${cart.get(it.id)||""}" data-id="${it.id}"></td>
+    </tr>`).join("");
+  for (const inp of document.querySelectorAll(".qty")) {
+    inp.onchange = () => {
+      const v = Number(inp.value) || 0;
+      if (v > 0) cart.set(+inp.dataset.id, v); else cart.delete(+inp.dataset.id);
+      renderCart();
+    };
+  }
+  renderCart();
+}
+function renderCart() {
+  let total = 0;
+  for (const [id, qty] of cart) {
+    const it = items.find(i => i.id === id);
+    if (it?.material) total += it.material * qty;
+  }
+  $("cartSummary").textContent = `${cart.size}개 품목 · 합계 ${fmt(total)}원`;
+}
+$("q").oninput = render;
+$("clearBtn").onclick = () => { cart.clear(); render(); };
+$("copyBtn").onclick = async () => {
+  const lines = [["품명","규격","단위","수량","자재비 단가","금액"].join("\t")];
+  for (const [id, qty] of cart) {
+    const it = items.find(i => i.id === id);
+    if (it) lines.push([it.name, it.spec, it.unit, qty, it.material ?? "", (it.material||0)*qty].join("\t"));
+  }
+  await navigator.clipboard.writeText(lines.join("\n"));
+  $("copyBtn").textContent = "복사됨 ✓";
+  setTimeout(() => $("copyBtn").textContent = "엑셀 붙여넣기 복사", 1500);
+};
+$("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(items, null, 1)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "items.json"; a.click();
+};
+
+// 전체 새로고침: 품목을 배치로 나눠 /api/refresh 호출
+$("refreshBtn").onclick = async () => {
+  const btn = $("refreshBtn"); btn.disabled = true;
+  const targets = items.filter(i => i.url && i.material);
+  const BATCH = 40;
+  let done = 0, updated = 0, failed = 0;
+  const today = new Date().toISOString().slice(0, 10);
+  for (let i = 0; i < targets.length; i += BATCH) {
+    const batch = targets.slice(i, i + BATCH);
+    $("progress").textContent = `새로고침 중… ${done}/${targets.length} (변경 ${updated} · 실패 ${failed})`;
+    try {
+      const res = await fetch("/api/refresh", {
+        method: "POST", headers: {"content-type":"application/json"},
+        body: JSON.stringify({ items: batch.map(({id,name,spec,unit,material,note,url}) => ({id,name,spec,unit,material,note,url})) }),
+      });
+      const { results } = await res.json();
+      for (const r of results) {
+        const it = items.find(x => x.id === r.id);
+        if (!it) continue;
+        if (r.status === "updated") {
+          it._delta = r.newPrice - it.material;
+          it.material = r.newPrice; it.checked = today; it._failed = false;
+          overrides[it.id] = { price: r.newPrice, checked: today };
+          updated++;
+        } else if (r.status === "same") { it.checked = today; it._failed = false; }
+        else if (r.status === "failed") { it._failed = true; failed++; }
+      }
+    } catch { failed += batch.length; }
+    done += batch.length;
+    render();
+  }
+  localStorage.setItem("priceOverrides", JSON.stringify(overrides));
+  $("progress").textContent = `완료: 변경 ${updated}개 · 실패 ${failed}개 (실패 품목은 기존 가격 유지)`;
+  btn.disabled = false;
+};
+load();
+</script>
+</body>
+</html>
