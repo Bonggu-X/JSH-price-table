@@ -46,3 +46,23 @@ test('매칭 실패 시 null (기존 가격 유지)', () => {
   const item = { name: '동관', spec: 'Φ999', material: 12345, note: '' };
   assert.equal(matchItemPrice(item, extractPrices(MYOUNG), 5), null);
 });
+
+test('같은 URL 형제 품목이 있어도 대표가 일치 시 인정 (차단기 정격 옵션)', () => {
+  const item = { name: '배선용차단기', spec: 'ABS 52c 20A', material: 30900 };
+  const html = `<table><tr><td>판매가 : 30,900원</td></tr></table>
+    <select><option>15A</option><option>20A</option><option>30A</option></select>`;
+  assert.equal(matchItemPrice(item, extractPrices(html), 5).price, 30900);
+});
+
+test('명인코리아 추가금액 옵션 (+금액) 매칭', () => {
+  const html = `<div>판매가 : 69,570원</div><select>
+    <option>15A (+0원)</option><option>25A (+89,600원)</option></select>`;
+  const item = { name: '동관', spec: 'Φ28.58', material: 159170, note: '(25A)' };
+  assert.equal(matchItemPrice(item, extractPrices(html), 2).price, 159170);
+});
+
+test('보온재 포장가격 총길이 환산 (÷36)', () => {
+  const html = `<option>32A : 64,008원</option><option>40A : 69,444원</option>`;
+  const item = { name: '고무발포보온재', spec: 'Φ42.7x13T', unit: 'M', material: 1778, note: '강관용 32A 절개, 포장가격÷총길이 M환산' };
+  assert.equal(matchItemPrice(item, extractPrices(html), 2).price, 1778);
+});

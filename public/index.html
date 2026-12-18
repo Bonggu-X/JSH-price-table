@@ -1,65 +1,205 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>견적 단가표</title>
+<script>
+  // 저장된 테마를 먼저 적용해 깜빡임 방지 (기본: 밝은 화면)
+  document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+</script>
 <style>
-  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#f59e0b; }
+  :root, [data-theme="light"] {
+    --bg:#eef1f5; --head:#10243a; --head2:#17334f; --head-text:#eef3f8; --card:#ffffff;
+    --line:#e3e9f0; --line-soft:#eef2f6; --text:#1c2b3a; --muted:#66788c; --accent:#f59e0b;
+    --accent-hover:#d97706; --accent-text:#1a1205; --tab:rgba(255,255,255,.09); --tab-text:#dbe6f2;
+    --badge:#e2f3f0; --badge-text:#0c6b5e; --link:#1d5fd6; --input:#ffffff;
+    --up:#d92d20; --down:#12805c; --row-hover:#fff8ec; --zebra:#f8fafc;
+    --shadow:0 1px 2px rgba(16,36,58,.06),0 8px 24px -12px rgba(16,36,58,.18);
+    --cart-bg:rgba(255,255,255,.94);
+  }
+  [data-theme="dark"] {
+    --bg:#0c1424; --head:#0a1120; --head2:#101d33; --head-text:#e6eef8; --card:#141f33;
+    --line:#263650; --line-soft:#1c2a42; --text:#e3ebf5; --muted:#93a5bb; --accent:#f5a623;
+    --accent-hover:#fbbf24; --accent-text:#1a1205; --tab:rgba(255,255,255,.07); --tab-text:#c3d2e4;
+    --badge:#123f3a; --badge-text:#6fe3cf; --link:#7cc4ff; --input:#1b2942;
+    --up:#ff7a6e; --down:#4ade80; --row-hover:#1a2942; --zebra:#121c2e;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+    --cart-bg:rgba(16,26,44,.94);
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-  h1 { font-size:20px; margin:0 12px 0 0; }
-  .sub { color:var(--muted); font-size:13px; }
-  button { background:var(--accent); border:0; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:wait; }
-  button.ghost { background:var(--card); color:var(--text); border:1px solid var(--line); }
-  input[type=search] { flex:1; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); }
-  nav { display:flex; gap:6px; flex-wrap:wrap; padding:0 16px 12px; }
-  nav button { background:var(--card); color:var(--text); border:1px solid var(--line); font-weight:500; padding:6px 12px; border-radius:999px; }
-  nav button.on { background:var(--accent); color:#111; font-weight:700; }
-  main { padding:0 16px 40px; overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th,td { padding:8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--bg); }
-  .price { font-weight:700; white-space:nowrap; }
-  .up { color:#f87171; } .down { color:#4ade80; }
+  html { scrollbar-gutter:stable; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font-family:"Pretendard",system-ui,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+  header { background:linear-gradient(180deg,var(--head2),var(--head)); color:var(--head-text);
+    padding:16px 20px 12px; position:sticky; top:0; z-index:20;
+    box-shadow:0 6px 20px -10px rgba(8,20,36,.55); }
+  .toprow { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; max-width:1680px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:800; letter-spacing:-.02em; margin:0; white-space:nowrap; }
+  h1::before { content:""; display:inline-block; width:9px; height:9px; border-radius:3px;
+    background:var(--accent); margin-right:9px; vertical-align:2px; }
+  .sub { font-size:13px; color:#b9c9da; white-space:nowrap; }
+  .sub b { color:var(--accent); font-variant-numeric:tabular-nums; }
+  input[type=search] { flex:1 1 320px; min-width:200px; padding:10px 14px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.97); color:#16283c;
+    font-size:14px; outline:none; transition:box-shadow .15s,border-color .15s; }
+  [data-theme="dark"] input[type=search] { background:var(--input); color:var(--text); }
+  input[type=search]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(245,158,11,.35); }
+  input[type=search]::placeholder { color:#8a9bb0; }
+  button { background:var(--accent); color:var(--accent-text); border:0; border-radius:10px;
+    padding:10px 15px; font-weight:700; cursor:pointer; font-size:13px; white-space:nowrap;
+    font-family:inherit; transition:background .15s,transform .05s; }
+  button:hover:not(:disabled) { background:var(--accent-hover); }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:disabled { opacity:.55; cursor:wait; }
+  button.ghost { background:transparent; color:var(--head-text); border:1px solid rgba(255,255,255,.28); font-weight:600; }
+  button.ghost:hover:not(:disabled) { background:rgba(255,255,255,.1); }
+  #cartbar button.ghost { color:var(--text); border-color:var(--line); background:var(--card); }
+  #cartbar button.ghost:hover:not(:disabled) { background:var(--zebra); border-color:var(--muted); }
+  label.chk { font-size:13px; display:flex; gap:6px; align-items:center; white-space:nowrap; cursor:pointer; }
+  label.chk input { width:16px; height:16px; accent-color:var(--accent); cursor:pointer; }
+  select { padding:9px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.97); color:#16283c; font-size:13px; font-family:inherit; cursor:pointer; }
+  [data-theme="dark"] select { background:var(--input); color:var(--text); }
+  #progress { font-size:13px; font-weight:600; color:var(--accent); white-space:nowrap;
+    font-variant-numeric:tabular-nums; }
+  #progress:empty { display:none; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; max-width:1680px; margin:13px auto 0; }
+  nav button { background:var(--tab); color:var(--tab-text); font-weight:500;
+    padding:6px 13px; border-radius:999px; font-variant-numeric:tabular-nums; }
+  nav button:hover:not(:disabled) { background:rgba(255,255,255,.18); color:#fff; }
+  nav button.on { background:var(--accent); color:var(--accent-text); font-weight:800;
+    box-shadow:0 3px 10px -3px rgba(245,158,11,.7); }
+  main { max-width:1680px; margin:0 auto; padding:16px 20px 104px; }
+  .shown { color:var(--muted); font-size:13px; margin:0 2px 10px; font-variant-numeric:tabular-nums; }
+  .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line);
+    border-radius:14px; box-shadow:var(--shadow); }
+  table { width:100%; min-width:1060px; border-collapse:collapse; font-size:13.5px; table-layout:fixed; }
+  th,td { padding:9px 10px; border-bottom:1px solid var(--line-soft); text-align:left;
+    vertical-align:top; overflow-wrap:anywhere; }
+  thead th { color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.02em;
+    position:sticky; top:0; background:var(--card); white-space:nowrap;
+    border-bottom:1px solid var(--line); z-index:2; }
+  tbody tr:nth-child(even) { background:var(--zebra); }
+  tbody tr:hover { background:var(--row-hover); }
+  tbody tr:last-child td { border-bottom:0; }
+  td.name { font-weight:650; }
+  td.spec { font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  td.unit, td.date { white-space:nowrap; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .price { font-weight:750; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .price.labor { font-weight:500; color:var(--muted); }
+  .price .unconfirmed { color:var(--up); font-weight:700; font-size:12.5px; }
+  th.num { text-align:right; }
+  .up { color:var(--up); font-size:12px; font-weight:700; }
+  .down { color:var(--down); font-size:12px; font-weight:700; }
   .muted { color:var(--muted); font-size:12px; }
-  a { color:#7dd3fc; }
-  .qty { width:64px; padding:5px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--text); }
-  #cartbar { position:sticky; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  #progress { color:var(--accent); font-size:13px; }
+  .note { color:var(--muted); font-size:12.5px; line-height:1.5; }
+  .badge { display:inline-block; background:var(--badge); color:var(--badge-text);
+    border-radius:999px; padding:2.5px 9px; font-size:11.5px; font-weight:650; white-space:nowrap; }
+  a { color:var(--link); white-space:nowrap; text-decoration:none; font-weight:600; }
+  a:hover { text-decoration:underline; text-underline-offset:3px; }
+  .addbtn { padding:6px 14px; border-radius:8px; font-size:12.5px; }
+  .qtywrap { display:flex; gap:5px; align-items:center; }
+  .qty { width:54px; padding:6px 7px; border-radius:8px; border:1px solid var(--line);
+    background:var(--input); color:var(--text); font-family:inherit; font-variant-numeric:tabular-nums; }
+  .qty:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(245,158,11,.3); }
+  .delbtn { background:var(--zebra); color:var(--muted); border:1px solid var(--line);
+    padding:6px 9px; font-weight:600; border-radius:8px; font-size:12.5px; }
+  .delbtn:hover:not(:disabled) { background:var(--line-soft); color:var(--text); }
+  .empty { text-align:center; color:var(--muted); padding:56px 16px; font-size:14px; }
+  #cartbar { position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:var(--cart-bg); backdrop-filter:blur(10px);
+    border-top:1px solid var(--line); padding:12px 20px;
+    box-shadow:0 -8px 24px -16px rgba(8,20,36,.45); }
+  #cartbar .inner { max-width:1680px; margin:0 auto; display:flex; gap:10px 14px;
+    align-items:center; flex-wrap:wrap; font-size:14px; }
+  #cartbar strong { font-size:14.5px; }
+  #cartSummary { font-variant-numeric:tabular-nums; color:var(--muted); }
+  #cartSummary b { color:var(--text); font-size:15.5px; }
+  #copyBtn { margin-left:auto; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (max-width:900px) {
+    header { padding:13px 14px 10px; }
+    main { padding:12px 12px 132px; }
+    /* 좁은 화면: 인건비·거래처·출처·확인일·링크·비고 열을 숨겨 핵심 열이 잘리지 않게 */
+    table { min-width:0; }
+    th:nth-child(5), td:nth-child(5), th:nth-child(6), td:nth-child(6),
+    th:nth-child(7), td:nth-child(7), th:nth-child(8), td:nth-child(8),
+    th:nth-child(9), td:nth-child(9), th:nth-child(10), td:nth-child(10) { display:none; }
+    nav { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+    nav::-webkit-scrollbar { display:none; }
+    nav button { flex:0 0 auto; }
+    #copyBtn { margin-left:0; }
+    #cartbar { padding:10px 14px; }
+  }
+  @media (max-width:560px) {
+    h1 { font-size:18px; }
+    .sub { white-space:normal; }
+    input[type=search] { flex-basis:100%; order:5; }
+    table { font-size:13px; }
+    th,td { padding:8px 7px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>견적 단가표</h1>
-  <span class="sub" id="summary">불러오는 중…</span>
-  <input type="search" id="q" placeholder="검색 — 예: 동관 15.88 / 차단기 3P 50A / 이디마트 / 명인코리아">
-  <button id="refreshBtn">🔄 전체 새로고침 (최신 단가)</button>
-  <span id="progress"></span>
+  <div class="toprow">
+    <h1>견적 단가표</h1>
+    <span class="sub" id="summary">불러오는 중…</span>
+    <input type="search" id="q" placeholder="검색 — 예: 동관 15.88 / 차단기 3P 50A / 이디마트 / 명인코리아">
+    <label class="chk"><input type="checkbox" id="onlyUnconfirmed"> 미확인만</label>
+    <select id="sort"><option value="">기본순</option><option value="name">품명순</option><option value="priceAsc">단가 낮은순</option><option value="priceDesc">단가 높은순</option></select>
+    <button id="refreshBtn">🔄 전체 새로고침 (최신 단가)</button>
+    <button class="ghost" id="themeBtn" title="밝은 화면 / 어두운 화면 전환">🌙 다크</button>
+    <span id="progress"></span>
+  </div>
+  <nav id="tabs"></nav>
 </header>
-<nav id="tabs"></nav>
 <main>
+  <div class="shown" id="shown"></div>
+  <div class="tablewrap">
   <table>
-    <thead><tr><th>품명</th><th>규격</th><th>단위</th><th>자재비 단가</th><th>거래처</th><th>확인일</th><th>링크</th><th>견적 수량</th></tr></thead>
+    <colgroup>
+      <col style="width:11.5%"><col style="width:10.5%"><col style="width:4.5%">
+      <col style="width:8.5%"><col style="width:6.5%"><col style="width:7.5%">
+      <col style="width:8%"><col style="width:7.5%"><col style="width:4.5%">
+      <col style="width:21%"><col style="width:10%">
+    </colgroup>
+    <thead><tr>
+      <th>품명</th><th>규격</th><th>단위</th><th class="num">자재비 단가</th>
+      <th class="num">인건비 단가</th><th>거래처</th><th>출처</th><th>확인일</th>
+      <th>링크</th><th>비고</th><th>견적</th>
+    </tr></thead>
     <tbody id="rows"></tbody>
   </table>
+  </div>
 </main>
-<div id="cartbar">
+<div id="cartbar"><div class="inner">
   <strong>견적 담기</strong><span id="cartSummary">0개 품목 · 합계 0원</span>
   <button class="ghost" id="copyBtn">엑셀 붙여넣기 복사</button>
   <button class="ghost" id="clearBtn">비우기</button>
-  <button class="ghost" id="exportBtn">단가 JSON 내려받기</button>
-</div>
+  <button class="ghost" id="exportBtn" title="지금 화면의 단가 전체를 파일로 내려받아 백업해 두는 기능입니다. 나중에 단가 복원·이전에 쓸 수 있어요.">단가 데이터 백업 파일 받기</button>
+</div></div>
 <script>
 const CATS = ["동관","스파이럴","댐퍼","차단기","전선","인버터","마그네트","전기부속","급수배관","덕트","보온재","자동제어","배기팬"];
 let items = [], cat = "전체", cart = new Map();
 const fmt = n => n == null ? "—" : n.toLocaleString("ko-KR");
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // 새로고침으로 바뀐 가격은 브라우저에 저장해 다음 방문에도 유지
 const overrides = JSON.parse(localStorage.getItem("priceOverrides") || "{}");
+
+// 화이트/다크 토글 (기본 화이트, 선택 저장)
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("theme", t);
+  $("themeBtn").textContent = t === "dark" ? "☀️ 화이트" : "🌙 다크";
+}
+applyTheme(document.documentElement.dataset.theme || "light");
+$("themeBtn").onclick = () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 
 async function load() {
   items = await (await fetch("/data/items.json")).json();
@@ -78,28 +218,49 @@ function renderTabs() {
 }
 function filtered() {
   const q = $("q").value.trim().toLowerCase();
-  return items.filter(it =>
+  const only = $("onlyUnconfirmed").checked;
+  let list = items.filter(it =>
     (cat === "전체" || it.category === cat) &&
-    (!q || `${it.name} ${it.spec} ${it.supplier||""} ${it.category}`.toLowerCase().includes(q)));
+    (!only || it.material == null) &&
+    (!q || `${it.name} ${it.spec} ${it.supplier||""} ${it.category} ${it.note||""}`.toLowerCase().includes(q)));
+  const s = $("sort").value;
+  if (s === "name") list = [...list].sort((a,b) => a.name.localeCompare(b.name,"ko") || String(a.spec).localeCompare(String(b.spec)));
+  if (s === "priceAsc") list = [...list].sort((a,b) => (a.material ?? Infinity) - (b.material ?? Infinity));
+  if (s === "priceDesc") list = [...list].sort((a,b) => (b.material ?? -1) - (a.material ?? -1));
+  return list;
 }
 function render() {
   const list = filtered();
   const unconfirmed = items.filter(i => i.material == null).length;
-  $("summary").textContent = `전체 ${items.length}개 · 미확인 ${unconfirmed}개 · 표시 ${list.length}개`;
-  $("rows").innerHTML = list.map(it => `
-    <tr>
-      <td>${it.name}<div class="muted">${it.note||""}</div></td>
-      <td>${it.spec||""}</td><td>${it.unit||""}</td>
-      <td class="price">${fmt(it.material)}${it._delta ? ` <span class="${it._delta>0?'up':'down'}">(${it._delta>0?'+':''}${fmt(it._delta)})</span>` : ""}${it._failed ? ' <span class="muted">새로고침 실패</span>' : ""}</td>
-      <td>${it.supplier||"—"}</td><td>${it.checked||"—"}</td>
-      <td>${it.url ? `<a href="${it.url}" target="_blank" rel="noopener">링크 ↗</a>` : "—"}</td>
-      <td><input class="qty" type="number" min="0" value="${cart.get(it.id)||""}" data-id="${it.id}"></td>
-    </tr>`).join("");
+  $("summary").innerHTML = `전체 <b>${items.length}개</b> · 미확인 <b>${unconfirmed}개</b>`;
+  $("shown").textContent = `${cat} · ${list.length}개 표시 중`;
+  $("rows").innerHTML = list.length ? list.map(it => {
+    const qty = cart.get(it.id);
+    const cartCell = qty
+      ? `<span class="qtywrap"><input class="qty" type="number" min="0" value="${qty}" data-id="${it.id}" aria-label="수량"><button class="delbtn" data-del="${it.id}">빼기</button></span>`
+      : `<button class="addbtn" data-add="${it.id}">담기</button>`;
+    return `<tr>
+      <td class="name">${esc(it.name)}</td>
+      <td class="spec" title="${esc(it.spec)}">${esc(it.spec)}</td><td class="unit">${esc(it.unit)}</td>
+      <td class="price">${it.material == null ? '<span class="unconfirmed">미확인</span>' : fmt(it.material)}${it._delta ? ` <span class="${it._delta>0?'up':'down'}">(${it._delta>0?'+':''}${fmt(it._delta)})</span>` : ""}${it._failed ? ' <span class="muted">새로고침 실패</span>' : ""}</td>
+      <td class="price labor">${fmt(it.labor)}</td>
+      <td>${esc(it.supplier || "—")}</td>
+      <td><span class="badge">${esc(String(it.source || "시세 조사").replace(/\(.*\)/, ""))}</span></td>
+      <td class="date">${esc(it.checked || "—")}</td>
+      <td>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">링크 ↗</a>` : "—"}</td>
+      <td class="note">${esc(it.note)}</td>
+      <td>${cartCell}</td>
+    </tr>`;
+  }).join("") : `<tr><td class="empty" colspan="11">검색 결과가 없어요. 검색어나 카테고리를 바꿔보세요.</td></tr>`;
+  for (const b of document.querySelectorAll("[data-add]"))
+    b.onclick = () => { cart.set(+b.dataset.add, 1); render(); };
+  for (const b of document.querySelectorAll("[data-del]"))
+    b.onclick = () => { cart.delete(+b.dataset.del); render(); };
   for (const inp of document.querySelectorAll(".qty")) {
     inp.onchange = () => {
       const v = Number(inp.value) || 0;
       if (v > 0) cart.set(+inp.dataset.id, v); else cart.delete(+inp.dataset.id);
-      renderCart();
+      render();
     };
   }
   renderCart();
@@ -110,9 +271,11 @@ function renderCart() {
     const it = items.find(i => i.id === id);
     if (it?.material) total += it.material * qty;
   }
-  $("cartSummary").textContent = `${cart.size}개 품목 · 합계 ${fmt(total)}원`;
+  $("cartSummary").innerHTML = `${cart.size}개 품목 · 합계 <b>${fmt(total)}원</b>`;
 }
 $("q").oninput = render;
+$("onlyUnconfirmed").onchange = render;
+$("sort").onchange = render;
 $("clearBtn").onclick = () => { cart.clear(); render(); };
 $("copyBtn").onclick = async () => {
   const lines = [["품명","규격","단위","수량","자재비 단가","금액"].join("\t")];
@@ -124,22 +287,42 @@ $("copyBtn").onclick = async () => {
   $("copyBtn").textContent = "복사됨 ✓";
   setTimeout(() => $("copyBtn").textContent = "엑셀 붙여넣기 복사", 1500);
 };
+// 단가 데이터 백업: 지금 화면 단가 전체를 파일로 내려받기 (복원·이전용)
 $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify(items, null, 1)], {type:"application/json"});
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = "items.json"; a.click();
+  a.href = URL.createObjectURL(blob);
+  a.download = `단가백업_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 };
 
-// 전체 새로고침: 품목을 배치로 나눠 /api/refresh 호출
+// 전체 새로고침: 같은 상품 링크 품목끼리 묶어(중복 조회 방지) 큰 배치로,
+// 배치 2개를 동시에 돌려 속도를 높인다. (서버 쪽에서 사이트별 동시 요청 제한)
 $("refreshBtn").onclick = async () => {
   const btn = $("refreshBtn"); btn.disabled = true;
   const targets = items.filter(i => i.url && i.material);
-  const BATCH = 40;
-  let done = 0, updated = 0, failed = 0;
+  const byUrl = new Map();
+  for (const it of targets) {
+    if (!byUrl.has(it.url)) byUrl.set(it.url, []);
+    byUrl.get(it.url).push(it);
+  }
+  // URL 그룹을 깨지 않으면서 약 120개씩 배치 구성
+  const batches = [];
+  let cur = [];
+  for (const group of byUrl.values()) {
+    if (cur.length && cur.length + group.length > 120) { batches.push(cur); cur = []; }
+    cur.push(...group);
+  }
+  if (cur.length) batches.push(cur);
+
+  let done = 0, updated = 0, failed = 0, next = 0;
   const today = new Date().toISOString().slice(0, 10);
-  for (let i = 0; i < targets.length; i += BATCH) {
-    const batch = targets.slice(i, i + BATCH);
+  const showProgress = () =>
     $("progress").textContent = `새로고침 중… ${done}/${targets.length} (변경 ${updated} · 실패 ${failed})`;
+  showProgress();
+
+  async function runBatch(batch) {
     try {
       const res = await fetch("/api/refresh", {
         method: "POST", headers: {"content-type":"application/json"},
@@ -159,8 +342,13 @@ $("refreshBtn").onclick = async () => {
       }
     } catch { failed += batch.length; }
     done += batch.length;
+    showProgress();
     render();
   }
+  async function worker() {
+    while (next < batches.length) await runBatch(batches[next++]);
+  }
+  await Promise.all([worker(), worker()]);
   localStorage.setItem("priceOverrides", JSON.stringify(overrides));
   $("progress").textContent = `완료: 변경 ${updated}개 · 실패 ${failed}개 (실패 품목은 기존 가격 유지)`;
   btn.disabled = false;
